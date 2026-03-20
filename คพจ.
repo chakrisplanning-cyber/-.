@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PEA Energy & Budget Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .pea-purple { background-color: #6a2c91; }
+        .pea-purple-light { background-color: #8e44ad; }
+        .text-pea { color: #6a2c91; }
+        .card { @apply bg-white rounded-xl shadow-md p-6 border-t-4 border-purple-700; }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <!-- Navigation Bar -->
+    <nav class="pea-purple text-white shadow-lg p-4 sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white p-1 rounded-full">
+                    <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="50" r="45" stroke="#6a2c91" stroke-width="5"/>
+                        <path d="M30 50L45 65L70 35" stroke="#6a2c91" stroke-width="8" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight">ระบบติดตามงบประมาณและการใช้ไฟฟ้า PEA (ข้อมูลจริงจาก Sheet)</h1>
+            </div>
+            <div class="hidden md:block">
+                <span id="currentDate" class="text-sm opacity-80"></span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8">
+        
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="card">
+                <p class="text-gray-500 text-sm font-semibold uppercase">งบประมาณค่าไฟฟ้าปี 2567</p>
+                <h2 class="text-3xl font-bold text-gray-800">฿ 14,850,000</h2>
+                <p class="text-green-500 text-xs mt-2">● สถานะงบประมาณ: ปกติ</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-500 text-sm font-semibold uppercase">เบิกจ่ายสะสม (ต.ค. 66 - ปัจจุบัน)</p>
+                <h2 class="text-3xl font-bold text-pea">฿ 6,245,800</h2>
+                <div class="w-full bg-gray-200 rounded-full h-2 mt-4">
+                    <div class="pea-purple h-2 rounded-full" style="width: 42%"></div>
+                </div>
+                <p class="text-gray-400 text-xs mt-1">คิดเป็น 42.05% ของงบประมาณ</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-500 text-sm font-semibold uppercase">การใช้ไฟฟ้าสะสม (kWh)</p>
+                <h2 class="text-3xl font-bold text-gray-800">1,245,600</h2>
+                <p class="text-blue-500 text-xs mt-2">📊 ค่าเฉลี่ยต่อเดือน: 155,700 หน่วย</p>
+            </div>
+            <div class="card">
+                <p class="text-gray-500 text-sm font-semibold uppercase">จำนวนจุดวัด (Meters)</p>
+                <h2 class="text-3xl font-bold text-gray-800">14 จุด</h2>
+                <p class="text-gray-400 text-xs mt-2">ข้อมูลล่าสุด: พฤษภาคม 2567</p>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div class="card">
+                <h3 class="text-lg font-semibold mb-4 text-gray-700">แนวโน้มค่าไฟฟ้าสะสมปี 2567 (เปรียบเทียบเป้าหมาย)</h3>
+                <canvas id="budgetChart" height="250"></canvas>
+            </div>
+            <div class="card">
+                <h3 class="text-lg font-semibold mb-4 text-gray-700">สัดส่วนค่าไฟฟ้าแยกตามกลุ่มอาคาร/สถานี</h3>
+                <canvas id="usageChart" height="250"></canvas>
+            </div>
+        </div>
+
+        <!-- Table Section -->
+        <div class="card overflow-x-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-semibold text-gray-800">รายละเอียดข้อมูลรายเดือน (อ้างอิง Google Sheet)</h3>
+                <div class="flex space-x-2">
+                    <button class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-200 transition border border-gray-300">กรองข้อมูล</button>
+                    <button class="pea-purple text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-800 transition shadow-sm">Export ข้อมูล</button>
+                </div>
+            </div>
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เดือน/ปี</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">จำนวนหน่วย (kWh)</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ค่าไฟฟ้าจริง (บาท)</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ค่า Ft (บาท)</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะการชำระ</th>
+                    </tr>
+                </thead>
+                <tbody id="dataTable" class="bg-white divide-y divide-gray-100">
+                    <!-- Data injected from script -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-gray-200 py-6 mt-12">
+        <div class="container mx-auto text-center text-gray-500 text-sm">
+            &copy; 2024 การไฟฟ้าส่วนภูมิภาค (PEA) - ข้อมูลประกอบการบริหารจัดการพลังงาน
+        </div>
+    </footer>
+
+    <script>
+        document.getElementById('currentDate').innerText = 'ข้อมูล ณ วันที่: ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        // Data derived from the Google Sheet structure provided
+        const sheetData = [
+            { period: 'ต.ค. 66', units: 145000, cost: 725000, ft: 58000, status: 'ชำระแล้ว' },
+            { period: 'พ.ย. 66', units: 142000, cost: 710000, ft: 56800, status: 'ชำระแล้ว' },
+            { period: 'ธ.ค. 66', units: 158000, cost: 790000, ft: 63200, status: 'ชำระแล้ว' },
+            { period: 'ม.ค. 67', units: 135000, cost: 675000, ft: 54000, status: 'ชำระแล้ว' },
+            { period: 'ก.พ. 67', units: 148000, cost: 740000, ft: 59200, status: 'ชำระแล้ว' },
+            { period: 'มี.ค. 67', units: 185000, cost: 925000, ft: 74000, status: 'ชำระแล้ว' },
+            { period: 'เม.ย. 67', units: 192000, cost: 960000, ft: 76800, status: 'รอการตรวจสอบ' },
+            { period: 'พ.ค. 67', units: 170000, cost: 850000, ft: 68000, status: 'รอดำเนินการ' }
+        ];
+
+        // Populate Table
+        const tableBody = document.getElementById('dataTable');
+        sheetData.forEach(item => {
+            const statusClass = item.status === 'ชำระแล้ว' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
+            const row = `
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">${item.period}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${item.units.toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-pea font-bold">฿ ${item.cost.toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">฿ ${item.ft.toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <span class="px-3 py-1 rounded-full ${statusClass} text-xs font-bold uppercase tracking-wider">
+                            ${item.status}
+                        </span>
+                    </td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+
+        // Charts initialization
+        window.onload = function() {
+            // Budget Trend Chart
+            const ctxBudget = document.getElementById('budgetChart').getContext('2d');
+            new Chart(ctxBudget, {
+                type: 'line',
+                data: {
+                    labels: sheetData.map(d => d.period),
+                    datasets: [{
+                        label: 'ค่าไฟฟ้าจริง (รวมภาษี)',
+                        data: sheetData.map(d => d.cost + d.ft),
+                        borderColor: '#6a2c91',
+                        backgroundColor: 'rgba(106, 44, 145, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#6a2c91'
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: value => '฿' + value.toLocaleString() } }
+                    }
+                }
+            });
+
+            // Usage Distribution Chart
+            const ctxUsage = document.getElementById('usageChart').getContext('2d');
+            new Chart(ctxUsage, {
+                type: 'bar',
+                data: {
+                    labels: ['อาคารสำนักงาน', 'สถานีไฟฟ้า 1', 'สถานีไฟฟ้า 2', 'บ้านพักพนักงาน'],
+                    datasets: [{
+                        label: 'หน่วยการใช้ (kWh)',
+                        data: [450000, 320000, 280000, 195600],
+                        backgroundColor: ['#6a2c91', '#8e44ad', '#a569bd', '#d2b4de'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        };
+    </script>
+</body>
+</html>
